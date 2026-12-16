@@ -36,7 +36,7 @@ In production cloud environments, application workloads continuously generate op
 
 ## Architecture & System Design
 
-![Secure Automated Backup Pipeline Architecture](architecture/architecture.png)
+![Secure Automated Backup Pipeline Architecture](architecture/architecture.png.webp)
 
 ```mermaid
 flowchart LR
@@ -73,8 +73,8 @@ flowchart LR
 ### Step 1: Custom VPC & S3 Gateway Endpoint
 A dual-tier VPC (`pipeline-vpc`, `10.0.0.0/16`) was provisioned in `us-east-1` with a public subnet (`pipeline-public-subnet`, `10.0.1.0/24`) and a private subnet (`pipeline-private-subnet`, `10.0.2.0/24`). After bootstrapping the private instance, the temporary NAT Gateway was deleted and replaced with an **S3 Gateway VPC Endpoint** (`vpce-0d8abccfdf83f856b`) in `pipeline-private-rt` to eliminate ongoing NAT hourly costs while maintaining private S3 connectivity.
 
-![VPC Resource Map](screenshots/01-vpc-resource-map.png)
-![Private Route Table with S3 Gateway Endpoint](screenshots/02-route-tables.png)
+![VPC Resource Map](screenshots/04a-vpc-resource-map.png.png)
+![Private Route Table with S3 Gateway Endpoint](screenshots/01a-private-route-table.png.png)
 
 ---
 
@@ -82,10 +82,10 @@ A dual-tier VPC (`pipeline-vpc`, `10.0.0.0/16`) was provisioned in `us-east-1` w
 * **Bastion Security Group (`pipeline-bastion-sg` / `sg-053d82efeb4e3908a`):** Restricts inbound TCP port `22` strictly to a single administrator `/32` CIDR block.
 * **App Server Security Group (`pipeline-appserver-sg` / `sg-0eb73a94cebc4cc4b`):** Blocks all public ingress and accepts SSH exclusively from `sg-053d82efeb4e3908a`.
 
-![Bastion Security Group](screenshots/03-bastion-sg.png)
-![Private App Server Security Group](screenshots/04-private-appserver-sg.png)
-![EC2 Instances and IAM Role Attachment](screenshots/05-ec2-instances.png)
-![SSH Agent Forwarding Jump to Private App Server](screenshots/06-ssh-bastion-jump.png)
+![Bastion Security Group](screenshots/02b-bastion-sg.png.png)
+![Private App Server Security Group](screenshots/02a-appserver-sg.png.png)
+![EC2 Instances and IAM Role Attachment](screenshots/07-ec2-instances-role.png.png)
+![SSH Agent Forwarding Jump to Private App Server](screenshots/03b-ssh-private-server.png.png)
 
 ---
 
@@ -105,7 +105,7 @@ The customer-managed policy `AppServer-Backup-WriteOnly` was attached to `AppSer
 }
 ```
 
-![IAM Write-Only Policy](screenshots/07-iam-write-only-policy.png)
+![IAM Write-Only Policy](screenshots/08a-iam-appserver-role.png.png)
 
 #### Write-Only & Immutability Verification
 Testing directly from `pipeline-appserver` (`10.0.2.89`) confirmed:
@@ -113,7 +113,7 @@ Testing directly from `pipeline-appserver` (`10.0.2.89`) confirmed:
 2. Uploading to `s3://latunde-backup-pipeline/backups/exam.txt` succeeds.
 3. Attempting to delete the uploaded file (`aws s3 rm`) fails with explicit `AccessDenied`.
 
-![IAM Immutability Test](screenshots/08-immutability-test.png)
+![IAM Immutability Test](screenshots/05a-s3-immutability-test.png.png)
 
 ---
 
@@ -142,24 +142,24 @@ else
 fi
 ```
 
-![Systemd Data Generator Status](screenshots/09-systemd-service.png)
-![Application Log Output](screenshots/10-app-log-output.png)
-![Backup Script Implementation](screenshots/11-backup-script-and-cron.png)
+![Systemd Data Generator Status](screenshots/13-systemd-service-status.png.png)
+![Application Log Output](screenshots/09-app-log-output.png.png)
+![Backup Script Implementation](screenshots/12-backup-script.png.png)
 
 #### Offline Isolation & S3 Endpoint Proof
 Running `curl -m 5 https://example.com` timed out—proving the private server has **zero public internet access**—while `sudo /home/ubuntu/backup.sh` immediately succeeded via the S3 Gateway Endpoint:
 
-![Zero Internet Isolation and S3 Upload Verification](screenshots/12-zero-internet-s3-test.png)
+![Zero Internet Isolation and S3 Upload Verification](screenshots/19-zero-internet-s3-test.png.png)
 
 ---
 
 ### Step 5: Event-Driven Serverless Audit Pipeline (Lambda & DynamoDB)
 Every `s3:ObjectCreated:Put` event under `backups/` invokes the `backup-audit` Lambda function (`BackupAudit` execution role). Using `Lambda-DynamoDB-Audit-Policy`, Lambda is strictly scoped to `dynamodb:PutItem` on `arn:aws:dynamodb:us-east-1:110156539033:table/pipeline-backup-log`, recording the object key (`pipeline-backup-key`), `bucket`, `size_bytes`, and `uploaded_at` timestamp.
 
-![DynamoDB Audit Table Records](screenshots/13-dynamodb-items.png)
-![Lambda S3 Trigger Configuration](screenshots/14-lambda-s3-trigger.png)
-![Lambda Least-Privilege IAM Policy](screenshots/15-lambda-iam-policy.png)
-![CloudWatch Lambda Execution Logs](screenshots/16-cloudwatch-logs.png)
+![DynamoDB Audit Table Records](screenshots/15-dynamodb-audit-items.png.png)
+![Lambda S3 Trigger Configuration](screenshots/06-lambda-s3-trigger.png.png)
+![Lambda Least-Privilege IAM Policy](screenshots/16a-lambda-role-document.png.png)
+![CloudWatch Lambda Execution Logs](14-cloudwatch-lambda-logs.png.png)
 
 ---
 
